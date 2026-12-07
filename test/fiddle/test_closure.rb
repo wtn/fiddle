@@ -115,6 +115,31 @@ module Fiddle
       end
     end
 
+    def test_free_in_forked_child
+      omit("Need fork") unless Process.respond_to?(:fork)
+
+      # A parent and its child: a crash stays out of the test process.
+      pid = fork do
+        closure_class = Class.new(Closure) do
+          def call(i)
+            i + 1
+          end
+        end
+        closure = closure_class.new(TYPE_INT, [TYPE_INT])
+        func = Function.new(closure, [TYPE_INT], TYPE_INT)
+        child_pid = fork do
+          closure.free
+          exit!(0)
+        end
+        _, child_status = Process.wait2(child_pid)
+        ok = child_status.success? && func.call(1) == 2
+        closure.free
+        exit!(ok ? 0 : 1)
+      end
+      _, status = Process.wait2(pid)
+      assert_predicate(status, :success?)
+    end
+
     def test_block_caller
       cb = Closure::BlockCaller.new(TYPE_INT, [TYPE_INT]) do |one|
         one

@@ -15,7 +15,15 @@ typedef struct {
     ffi_type **argv;
 } fiddle_closure;
 
+/*
+ * On OpenBSD, libffi allocates closures in a temporary file that it
+ * maps MAP_SHARED, so a forked child shares them. After the child
+ * frees a closure, the parent aborts in ffi_closure_free(), or gets
+ * SIGILL when it calls the closure. So OpenBSD has its closures in
+ * private memory that Fiddle maps, whatever extconf.rb chose.
+ */
 #if defined(__OpenBSD__)
+# undef USE_FFI_CLOSURE_ALLOC
 # define USE_FFI_CLOSURE_ALLOC 0
 #endif
 
@@ -350,7 +358,12 @@ initialize_body(VALUE user_data)
     result = ffi_prep_closure_loc(pcl, cif, callback,
                                   (void *)cl, cl->code);
 #else
+# if defined(HAVE_FFI_PREP_CLOSURE_LOC)
+    /* What the deprecated ffi_prep_closure() does. */
+    result = ffi_prep_closure_loc(pcl, cif, callback, (void *)cl, pcl);
+# else
     result = ffi_prep_closure(pcl, cif, callback, (void *)cl);
+# endif
     cl->code = (void *)pcl;
     i = mprotect(pcl, sizeof(*pcl), PROT_READ | PROT_EXEC);
     if (i) {

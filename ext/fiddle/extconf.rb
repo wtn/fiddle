@@ -187,6 +187,9 @@ when (libffi_version && (libffi_version <=> [3, 2]) < 0)
 else
   have_func('ffi_closure_alloc', ffi_header)
 end
+# For closures in memory that Fiddle allocates: ffi_prep_closure() is
+# deprecated.
+have_func('ffi_prep_closure_loc', ffi_header)
 
 if libffi_version
   if (libffi_version <=> [3, 0, 11]) >= 0
